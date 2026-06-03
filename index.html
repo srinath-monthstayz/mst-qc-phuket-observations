@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MST QC Observations – Phuket</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+    /* ── Header ── */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 18px 28px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header span { font-size: .85rem; opacity: .85; margin-left: auto; }
+
+    /* ── Config banner ── */
+    #config-banner {
+      background: #fff3cd;
+      border-bottom: 2px solid #ffc107;
+      padding: 12px 28px;
+      font-size: .88rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #config-banner input {
+      flex: 1; max-width: 600px;
+      border: 1px solid #ccc; border-radius: 6px;
+      padding: 6px 10px; font-size: .88rem;
+    }
+    #config-banner button {
+      background: var(--primary); color: #fff;
+      border: none; border-radius: 6px; padding: 6px 14px;
+      cursor: pointer; font-size: .88rem;
+    }
+
+    /* ── Filters ── */
+    #filters {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      padding: 16px 28px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    #filters select, #filters input[type=text] {
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 12px; font-size: .88rem; background: var(--bg);
+      color: var(--text);
+    }
+    #filters label { display: flex; align-items: center; gap: 6px; font-size: .88rem; }
+
+    /* ── Stats bar ── */
+    #stats {
+      display: flex; gap: 20px; padding: 12px 28px;
+      font-size: .85rem; color: var(--muted);
+    }
+    #stats strong { color: var(--text); }
+
+    /* ── Table wrapper ── */
+    #table-wrap {
+      padding: 0 28px 40px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%; border-collapse: collapse;
+      background: var(--card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 1px 6px rgba(0,0,0,.07);
+    }
+    thead { background: #f1f5f9; }
+    th {
+      padding: 11px 14px; text-align: left;
+      font-size: .78rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .04em;
+      color: var(--muted); border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 14px;
+      font-size: .84rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      max-width: 260px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.done td { opacity: .55; }
+    tr:hover td { background: #f8fafc; }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-block; padding: 2px 9px;
+      border-radius: 999px; font-size: .75rem; font-weight: 600;
+    }
+    .badge-high    { background: #fee2e2; color: #b91c1c; }
+    .badge-medium  { background: #fef9c3; color: #92400e; }
+    .badge-low     { background: #dcfce7; color: #166534; }
+    .badge-done    { background: #dcfce7; color: #166534; }
+    .badge-pending { background: #e0e7ff; color: #3730a3; }
+    .badge-default { background: #f1f5f9; color: #475569; }
+
+    /* ── Checkbox toggle ── */
+    .done-toggle {
+      width: 20px; height: 20px; cursor: pointer; accent-color: var(--success);
+    }
+    .saving { opacity: .4; pointer-events: none; }
+
+    /* ── Photo thumbnails ── */
+    .photos { display: flex; gap: 5px; flex-wrap: wrap; }
+    .photos a img {
+      width: 44px; height: 44px; object-fit: cover;
+      border-radius: 5px; border: 1px solid var(--border);
+    }
+
+    /* ── Observations cell ── */
+    .obs-text { max-height: 60px; overflow: hidden; position: relative; }
+    .obs-text.expanded { max-height: none; }
+    .expand-btn {
+      background: none; border: none; color: var(--primary);
+      cursor: pointer; font-size: .78rem; padding: 2px 0;
+    }
+
+    /* ── Loading / error ── */
+    #loader {
+      text-align: center; padding: 60px; color: var(--muted); font-size: 1rem;
+    }
+    .spinner {
+      display: inline-block; width: 28px; height: 28px;
+      border: 3px solid #ddd; border-top-color: var(--primary);
+      border-radius: 50%; animation: spin .7s linear infinite;
+      vertical-align: middle; margin-right: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #error-msg {
+      background: #fee2e2; color: #7f1d1d;
+      padding: 14px 28px; margin: 16px 28px;
+      border-radius: var(--radius); font-size: .9rem;
+      display: none;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 28px; right: 28px;
+      background: #1e293b; color: #fff;
+      padding: 10px 20px; border-radius: 8px;
+      font-size: .88rem; opacity: 0; transition: opacity .3s;
+      pointer-events: none; z-index: 999;
+    }
+    #toast.show { opacity: 1; }
+
+    @media (max-width: 700px) {
+      #filters, #stats, #table-wrap { padding-left: 12px; padding-right: 12px; }
+      header { padding: 14px 12px; }
+      td, th { padding: 8px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🕵️ QC Observations – Phuket</h1>
+  </div>
+  <span id="last-updated"></span>
+</header>
+
+<!-- Apps Script URL config -->
+<div id="config-banner">
+  ⚙️ <strong>Setup:</strong> Paste your Apps Script Web App URL:
+  <input type="text" id="script-url-input" placeholder="https://script.google.com/macros/s/.../exec" />
+  <button onclick="saveScriptUrl()">Save &amp; Load</button>
+</div>
+
+<div id="error-msg"></div>
+
+<!-- Filters -->
+<div id="filters" style="display:none">
+  <input type="text" id="search" placeholder="🔍  Search observations…" oninput="applyFilters()" style="min-width:200px" />
+  <select id="filter-area" onchange="applyFilters()"><option value="">All Areas</option></select>
+  <select id="filter-priority" onchange="applyFilters()"><option value="">All Priorities</option></select>
+  <select id="filter-status" onchange="applyFilters()"><option value="">All Statuses</option></select>
+  <label>
+    <input type="checkbox" id="filter-undone" onchange="applyFilters()" checked />
+    Hide completed
+  </label>
+</div>
+
+<!-- Stats -->
+<div id="stats" style="display:none">
+  <span>Total: <strong id="stat-total">0</strong></span>
+  <span>Done: <strong id="stat-done">0</strong></span>
+  <span>Pending: <strong id="stat-pending">0</strong></span>
+  <span>Showing: <strong id="stat-showing">0</strong></span>
+</div>
+
+<!-- Table -->
+<div id="table-wrap">
+  <div id="loader"><span class="spinner"></span> Loading observations…</div>
+  <table id="obs-table" style="display:none">
+    <thead>
+      <tr>
+        <th>Done</th>
+        <th>Area / Villa</th>
+        <th>Observation</th>
+        <th>Priority</th>
+        <th>QC Action Status</th>
+        <th>Due Date</th>
+        <th>Time (min)</th>
+        <th>Before</th>
+        <th>After</th>
+        <th>Notes</th>
+      </tr>
+    </thead>
+    <tbody id="obs-body"></tbody>
+  </table>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  var SCRIPT_URL_KEY = "mst_qc_script_url";
+  var allRecords = [];
+
+  // ── Init ────────────────────────────────────────────────────
+  window.addEventListener("DOMContentLoaded", function() {
+    var saved = localStorage.getItem(SCRIPT_URL_KEY);
+    if (saved) {
+      document.getElementById("script-url-input").value = saved;
+      document.getElementById("config-banner").style.display = "none";
+      loadData(saved);
+    } else {
+      document.getElementById("loader").style.display = "none";
+    }
+  });
+
+  function saveScriptUrl() {
+    var url = document.getElementById("script-url-input").value.trim();
+    if (!url) { alert("Please enter a URL."); return; }
+    localStorage.setItem(SCRIPT_URL_KEY, url);
+    document.getElementById("config-banner").style.display = "none";
+    document.getElementById("loader").style.display = "block";
+    loadData(url);
+  }
+
+  // ── Load data via JSONP (bypasses CORS) ─────────────────────
+  function loadData(url) {
+    document.getElementById("loader").style.display = "block";
+    document.getElementById("error-msg").style.display = "none";
+
+    var cbName = "qcCallback_" + Date.now();
+    var script = document.createElement("script");
+    var timeout = setTimeout(function() {
+      document.getElementById("loader").style.display = "none";
+      showError("Request timed out. Check your Apps Script URL is correct and deployed as 'Anyone'." +
+        ' <button onclick="resetUrl()" style="margin-left:10px;padding:4px 10px;border:none;border-radius:5px;background:#dc2626;color:#fff;cursor:pointer">Reset URL</button>');
+      if (window[cbName]) delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }, 15000);
+
+    window[cbName] = function(data) {
+      clearTimeout(timeout);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (data.error) {
+        document.getElementById("loader").style.display = "none";
+        showError("Airtable error: " + data.error);
+        return;
+      }
+      allRecords = data.records || [];
+      populateFilters();
+      applyFilters();
+      document.getElementById("loader").style.display = "none";
+      document.getElementById("obs-table").style.display = "table";
+      document.getElementById("filters").style.display = "flex";
+      document.getElementById("stats").style.display = "flex";
+      document.getElementById("last-updated").textContent =
+        "Last loaded: " + new Date().toLocaleTimeString();
+    };
+
+    script.src = url + "?callback=" + cbName;
+    script.onerror = function() {
+      clearTimeout(timeout);
+      delete window[cbName];
+      document.getElementById("loader").style.display = "none";
+      showError('Invalid URL or script blocked. <button onclick="resetUrl()" style="margin-left:10px;padding:4px 10px;border:none;border-radius:5px;background:#dc2626;color:#fff;cursor:pointer">Reset URL</button>');
+    };
+    document.head.appendChild(script);
+  }
+
+  function resetUrl() {
+    localStorage.removeItem("mst_qc_script_url");
+    document.getElementById("error-msg").style.display = "none";
+    document.getElementById("config-banner").style.display = "flex";
+  }
+
+  // ── Filters ──────────────────────────────────────────────────
+  function populateFilters() {
+    var areas = {}, priorities = {}, statuses = {};
+    allRecords.forEach(function(r) {
+      var f = r.fields;
+      if (f["Areas in villa"]) areas[f["Areas in villa"]] = 1;
+      if (f["Priority"])       priorities[f["Priority"]] = 1;
+      if (f["QC action status"]) statuses[f["QC action status"]] = 1;
+    });
+    fillSelect("filter-area",     Object.keys(areas).sort(),      "All Areas");
+    fillSelect("filter-priority", Object.keys(priorities).sort(), "All Priorities");
+    fillSelect("filter-status",   Object.keys(statuses).sort(),   "All Statuses");
+  }
+
+  function fillSelect(id, values, placeholder) {
+    var sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">' + placeholder + '</option>';
+    values.forEach(function(v) {
+      sel.innerHTML += '<option value="' + v + '">' + v + '</option>';
+    });
+  }
+
+  function applyFilters() {
+    var search    = document.getElementById("search").value.toLowerCase();
+    var area      = document.getElementById("filter-area").value;
+    var priority  = document.getElementById("filter-priority").value;
+    var status    = document.getElementById("filter-status").value;
+    var hidesDone = document.getElementById("filter-undone").checked;
+
+    var filtered = allRecords.filter(function(r) {
+      var f = r.fields;
+      var isDone = !!f["QC status - done"];
+      if (hidesDone && isDone) return false;
+      if (area     && f["Areas in villa"]   !== area)     return false;
+      if (priority && f["Priority"]         !== priority) return false;
+      if (status   && f["QC action status"] !== status)   return false;
+      if (search) {
+        var haystack = [
+          f["Areas with QC"] || "",
+          f["Areas in villa"] || "",
+          f["Observations"] || "",
+          f["Notes"] || ""
+        ].join(" ").toLowerCase();
+        if (haystack.indexOf(search) === -1) return false;
+      }
+      return true;
+    });
+
+    renderTable(filtered);
+
+    var done = allRecords.filter(function(r) { return !!r.fields["QC status - done"]; }).length;
+    document.getElementById("stat-total").textContent   = allRecords.length;
+    document.getElementById("stat-done").textContent    = done;
+    document.getElementById("stat-pending").textContent = allRecords.length - done;
+    document.getElementById("stat-showing").textContent = filtered.length;
+  }
+
+  // ── Render ───────────────────────────────────────────────────
+  function renderTable(records) {
+    var tbody = document.getElementById("obs-body");
+    tbody.innerHTML = "";
+
+    if (records.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:32px">No observations match your filters.</td></tr>';
+      return;
+    }
+
+    records.forEach(function(r) {
+      var f = r.fields;
+      var isDone = !!f["QC status - done"];
+      var tr = document.createElement("tr");
+      if (isDone) tr.classList.add("done");
+
+      tr.innerHTML =
+        // Done checkbox
+        '<td><input type="checkbox" class="done-toggle"' +
+          (isDone ? " checked" : "") +
+          ' data-id="' + r.id + '"' +
+          ' onchange="toggleDone(this)" /></td>' +
+
+        // Area / Villa
+        '<td>' +
+          '<strong>' + esc(f["Areas with QC"] || f["Areas in villa"] || "—") + '</strong>' +
+          (f["QC checked for (from Villa)"] && f["QC checked for (from Villa)"].length
+            ? '<br><small style="color:var(--muted)">' + esc(f["QC checked for (from Villa)"].join(", ")) + '</small>'
+            : '') +
+        '</td>' +
+
+        // Observation
+        '<td>' + obsCell(r.id, f["Observations"]) + '</td>' +
+
+        // Priority
+        '<td>' + priorityBadge(f["Priority"]) + '</td>' +
+
+        // QC Action Status
+        '<td>' + statusBadge(f["QC action status"]) + '</td>' +
+
+        // Due date
+        '<td>' + esc(f["Due date"] || "—") + '</td>' +
+
+        // Time
+        '<td>' + esc(f["Time needed (Minutes)"] ? f["Time needed (Minutes)"] + " min" : "—") + '</td>' +
+
+        // Before photos
+        '<td>' + photosCell(f["Before photos"]) + '</td>' +
+
+        // After photos
+        '<td>' + photosCell(f["After photos"]) + '</td>' +
+
+        // Notes
+        '<td style="color:var(--muted)">' + esc(f["Notes"] || "—") + '</td>';
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ── Cell helpers ─────────────────────────────────────────────
+  function obsCell(id, text) {
+    if (!text) return '<span style="color:var(--muted)">—</span>';
+    var clean = text.replace(/[*_#>`]/g, "").trim();
+    if (clean.length <= 100) return esc(clean);
+    return '<div class="obs-text" id="obs-' + id + '">' + esc(clean) + '</div>' +
+           '<button class="expand-btn" onclick="expandObs(\'' + id + '\',this)">▼ more</button>';
+  }
+
+  function expandObs(id, btn) {
+    var el = document.getElementById("obs-" + id);
+    el.classList.toggle("expanded");
+    btn.textContent = el.classList.contains("expanded") ? "▲ less" : "▼ more";
+  }
+
+  function photosCell(attachments) {
+    if (!attachments || !attachments.length) return '<span style="color:var(--muted)">—</span>';
+    return '<div class="photos">' + attachments.slice(0, 4).map(function(a) {
+      var thumb = a.thumbnails && a.thumbnails.small ? a.thumbnails.small.url : a.url;
+      return '<a href="' + a.url + '" target="_blank"><img src="' + thumb + '" alt="photo" /></a>';
+    }).join("") + '</div>';
+  }
+
+  function priorityBadge(p) {
+    if (!p) return '<span class="badge badge-default">—</span>';
+    var cls = p.toLowerCase().indexOf("high")   !== -1 ? "badge-high"   :
+              p.toLowerCase().indexOf("medium") !== -1 ? "badge-medium" :
+              p.toLowerCase().indexOf("low")    !== -1 ? "badge-low"    : "badge-default";
+    return '<span class="badge ' + cls + '">' + esc(p) + '</span>';
+  }
+
+  function statusBadge(s) {
+    if (!s) return '<span class="badge badge-default">—</span>';
+    var cls = s.toLowerCase().indexOf("done")    !== -1 ? "badge-done"    :
+              s.toLowerCase().indexOf("complet") !== -1 ? "badge-done"    :
+              s.toLowerCase().indexOf("pending") !== -1 ? "badge-pending" : "badge-default";
+    return '<span class="badge ' + cls + '">' + esc(s) + '</span>';
+  }
+
+  function esc(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  // ── Toggle QC done ───────────────────────────────────────────
+  function toggleDone(checkbox) {
+    var recordId = checkbox.dataset.id;
+    var newValue = checkbox.checked;
+    var row = checkbox.closest("tr");
+    checkbox.classList.add("saving");
+
+    // POST via JSONP: encode fields in URL params, Apps Script reads e.parameter
+    var scriptUrl = localStorage.getItem(SCRIPT_URL_KEY);
+    var cbName = "postCb_" + Date.now();
+    var script = document.createElement("script");
+    var doneVal = newValue ? "true" : "false";
+    script.src = scriptUrl +
+      "?callback=" + cbName +
+      "&action=update" +
+      "&recordId=" + encodeURIComponent(recordId) +
+      "&qcDone=" + doneVal;
+
+    window[cbName] = function(data) {
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (data.error) {
+        checkbox.checked = !newValue;
+        checkbox.classList.remove("saving");
+        showToast("❌ Update failed: " + data.error);
+        return;
+      }
+      var rec = allRecords.find(function(r) { return r.id === recordId; });
+      if (rec) rec.fields["QC status - done"] = newValue;
+      if (newValue) row.classList.add("done"); else row.classList.remove("done");
+      checkbox.classList.remove("saving");
+      showToast(newValue ? "✅ Marked as done" : "↩️ Marked as pending");
+      applyFilters();
+    };
+    script.onerror = function() {
+      delete window[cbName];
+      checkbox.checked = !newValue;
+      checkbox.classList.remove("saving");
+      showToast("❌ Update failed");
+    };
+    document.head.appendChild(script);
+  }
+
+  // ── Toast ────────────────────────────────────────────────────
+  function showToast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function() { t.classList.remove("show"); }, 2800);
+  }
+
+  function showError(msg) {
+    var el = document.getElementById("error-msg");
+    el.textContent = msg;
+    el.style.display = "block";
+  }
+</script>
+</body>
+</html>
